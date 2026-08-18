@@ -3,6 +3,7 @@
   const OLD_RECORDS_KEY = "ojt_dtr_records_v1";
   const OLD_SETTINGS_KEY = "ojt_dtr_settings_v1";
   const THEME_KEY = "ojt_dtr_theme_v1";
+  const SOUND_KEY = "ojt_dtr_sound_v1";
   const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4MB cap per attachment
   const REGULAR_CAP = 8;   // regular hours counted per day
   const OT_CAP = 2;        // extra overtime hours allowed per day
@@ -16,9 +17,13 @@
     try{ localStorage.setItem(THEME_KEY, theme); }catch(e){}
     const btn = document.getElementById("btnThemeToggle");
     if(btn){
-      btn.textContent = theme === "light" ? "🌙" : "☀️";
+      const isDark = theme === "dark";
+      btn.classList.toggle("is-on", isDark);
+      btn.setAttribute("aria-checked", isDark ? "true" : "false");
       btn.title = theme === "light" ? "Switch to dark mode" : "Switch to light mode";
     }
+    const icon = document.getElementById("themeRowIcon");
+    if(icon) icon.textContent = theme === "light" ? "☀️" : "🌙";
   }
   function initTheme(){
     let theme = "dark";
@@ -35,6 +40,154 @@
   document.getElementById("btnThemeToggle").addEventListener("click", () => {
     const current = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
     applyTheme(current === "dark" ? "light" : "dark");
+  });
+
+  // ---------- Punch sounds (Web Audio API — no audio files needed) ----------
+  let soundOn = true;
+  let audioCtx = null;
+
+  function getAudioCtx(){
+    if(!audioCtx){
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if(!Ctx) return null;
+      audioCtx = new Ctx();
+    }
+    if(audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+
+  // Plays a short synthesized tone. No mp3/wav assets — the waveform is generated on the fly.
+  function playTone(freq, startOffset, duration){
+    const ctx = getAudioCtx();
+    if(!ctx) return;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = freq;
+    const t0 = ctx.currentTime + startOffset;
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(0.22, t0 + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + duration + 0.02);
+  }
+  function playTimeInSound(){
+    if(!soundOn) return;
+    playTone(784, 0, 0.11);    // G5
+    playTone(1175, 0.09, 0.16); // D6 — rising two-note chime = "starting"
+  }
+  function playTimeOutSound(){
+    if(!soundOn) return;
+    playTone(880, 0, 0.11);    // A5
+    playTone(523, 0.09, 0.18); // C5 — falling two-note chime = "ending"
+  }
+  function playClickSound(){
+    if(!soundOn) return;
+    playTone(660, 0, 0.06);
+  }
+
+  function applySound(on){
+    soundOn = on;
+    try{ localStorage.setItem(SOUND_KEY, on ? "on" : "off"); }catch(e){}
+    const btn = document.getElementById("btnSoundToggle");
+    if(btn){
+      btn.classList.toggle("is-on", on);
+      btn.setAttribute("aria-checked", on ? "true" : "false");
+      btn.title = on ? "Mute punch sound" : "Unmute punch sound";
+    }
+  }
+  function initSound(){
+    let on = true;
+    try{
+      const saved = localStorage.getItem(SOUND_KEY);
+      if(saved === "off") on = false;
+    }catch(e){}
+    applySound(on);
+  }
+  document.getElementById("btnSoundToggle").addEventListener("click", () => {
+    applySound(!soundOn);
+    if(soundOn) playClickSound();
+  });
+
+  // ---------- Settings panel (gear icon) ----------
+  const settingsPanel = document.getElementById("settingsPanel");
+  function openSettingsPanel(){ settingsPanel.classList.add("open"); }
+  function closeSettingsPanel(){ settingsPanel.classList.remove("open"); }
+  document.getElementById("btnSettingsToggle").addEventListener("click", (e) => {
+    e.stopPropagation();
+    settingsPanel.classList.contains("open") ? closeSettingsPanel() : openSettingsPanel();
+  });
+  document.getElementById("closeSettingsPanel").addEventListener("click", closeSettingsPanel);
+  document.addEventListener("click", (e) => {
+    if(!settingsPanel.classList.contains("open")) return;
+    if(settingsPanel.contains(e.target) || e.target.closest("#btnSettingsToggle")) return;
+    closeSettingsPanel();
+  });
+  document.addEventListener("keydown", (e) => {
+    if(e.key === "Escape") closeSettingsPanel();
+  });
+
+  // ---------- Nav drawer (hamburger — navigation + quick trainee switch) ----------
+  const navDrawer = document.getElementById("navDrawer");
+  const navOverlay = document.getElementById("navOverlay");
+  function openNavDrawer(){
+    navDrawer.classList.add("open");
+    navOverlay.classList.add("open");
+    navDrawer.setAttribute("aria-hidden", "false");
+  }
+  function closeNavDrawer(){
+    navDrawer.classList.remove("open");
+    navOverlay.classList.remove("open");
+    navDrawer.setAttribute("aria-hidden", "true");
+  }
+  document.getElementById("btnNavToggle").addEventListener("click", openNavDrawer);
+  document.getElementById("closeNavDrawer").addEventListener("click", closeNavDrawer);
+  navOverlay.addEventListener("click", closeNavDrawer);
+  document.addEventListener("keydown", (e) => {
+    if(e.key === "Escape") closeNavDrawer();
+  });
+
+  document.querySelectorAll(".nav-link[data-scroll]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = document.getElementById(btn.getAttribute("data-scroll"));
+      closeNavDrawer();
+      if(target){
+        setTimeout(() => target.scrollIntoView({ behavior: "smooth", block: "start" }), 180);
+      }
+    });
+  });
+
+  document.getElementById("navAddTrainee").addEventListener("click", () => {
+    closeNavDrawer();
+    document.getElementById("btnAddTrainee").click();
+  });
+
+  document.getElementById("navTraineeList").addEventListener("click", (e) => {
+    const printBtn = e.target.closest("[data-print-trainee]");
+    const selectBtn = e.target.closest("[data-trainee]");
+
+    if(printBtn){
+      const id = printBtn.getAttribute("data-print-trainee");
+      store.activeId = id;
+      saveState();
+      renderAll();
+      closeNavDrawer();
+      setTimeout(() => {
+        renderPrintHeader();
+        preparePrintFilter();
+        window.print();
+      }, 220);
+      return;
+    }
+
+    if(selectBtn){
+      store.activeId = selectBtn.getAttribute("data-trainee");
+      saveState();
+      renderAll();
+      closeNavDrawer();
+    }
   });
 
   function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
@@ -172,6 +325,26 @@
     document.getElementById("btnRemoveTrainee").disabled = store.trainees.length <= 1;
   }
 
+  function renderNavTraineeList(){
+    const list = document.getElementById("navTraineeList");
+    if(!list) return;
+    list.innerHTML = "";
+    store.trainees.forEach(t => {
+      const target = Number(t.targetHours) || 1;
+      const total = t.records.reduce((sum,r) => sum + computeHours(r.date, r.timeIn, r.timeOut).rendered, 0);
+      const item = document.createElement("div");
+      item.className = "nav-trainee-item" + (t.id === store.activeId ? " active" : "");
+      item.innerHTML = `
+        <button type="button" class="nav-trainee-select" data-trainee="${t.id}">
+          <span class="nav-trainee-name">${escapeHtml(t.name || "Unnamed trainee")}</span>
+          <span class="nav-trainee-hours">${total.toFixed(1)} / ${target} hrs</span>
+        </button>
+        <button type="button" class="icon-btn" data-print-trainee="${t.id}" title="Print ${escapeHtml(t.name || "this trainee")}'s DTR">🖨</button>
+      `;
+      list.appendChild(item);
+    });
+  }
+
   function renderSettingsFields(){
     const t = activeTrainee();
     document.getElementById("traineeName").value = t.name || "";
@@ -263,11 +436,13 @@
 
         const headerRow = document.createElement("tr");
         headerRow.className = "group-header-row";
+        headerRow.setAttribute("data-trainee-id", trainee.id);
         headerRow.innerHTML = `<td colspan="8"><div class="group-header">${escapeHtml(trainee.name || "Unnamed trainee")} <span class="group-meta">${sorted.length} ${sorted.length===1?"entry":"entries"} · ${traineeTotal.toFixed(1)} hrs total</span></div></td>`;
         body.appendChild(headerRow);
 
         sorted.forEach(r => {
           const tr = document.createElement("tr");
+          tr.setAttribute("data-trainee-id", trainee.id);
           const { ot, rendered } = computeHours(r.date, r.timeIn, r.timeOut);
           // Always show the total rendered time for the day first, with OT noted alongside.
           const hoursCell = r.timeOut
@@ -300,12 +475,40 @@
       (traineesWithEntries > 1 ? " across " + traineesWithEntries + " trainees" : "");
   }
 
+  // ---------- Printable header (fills in the paper-only summary block) ----------
+  function renderPrintHeader(){
+    const trainee = activeTrainee();
+    const target = Number(trainee.targetHours) || 1;
+    const total = trainee.records.reduce((sum,r) => sum + computeHours(r.date, r.timeIn, r.timeOut).rendered, 0);
+    document.getElementById("printName").textContent = trainee.name || "—";
+    document.getElementById("printSupervisor").textContent = trainee.supervisor || "—";
+    document.getElementById("printTarget").textContent = target + " hrs";
+    document.getElementById("printRendered").textContent = total.toFixed(1) + " hrs";
+    document.getElementById("printGeneratedDate").textContent =
+      new Date().toLocaleDateString(undefined, { month:'long', day:'numeric', year:'numeric' });
+  }
+
+  // Only the active trainee's rows should appear on paper — each trainee prints their own DTR.
+  function preparePrintFilter(){
+    const activeId = activeTrainee().id;
+    document.querySelectorAll("#logBody tr[data-trainee-id]").forEach(tr => {
+      if(tr.getAttribute("data-trainee-id") !== activeId){
+        tr.classList.add("print-hide-row");
+      }
+    });
+  }
+  function clearPrintFilter(){
+    document.querySelectorAll("#logBody tr.print-hide-row").forEach(tr => tr.classList.remove("print-hide-row"));
+  }
+
   function renderAll(){
     renderTraineeSelect();
+    renderNavTraineeList();
     renderSettingsFields();
     renderPunchPanel();
     renderProgress();
     renderTable();
+    renderPrintHeader();
   }
 
   // ---------- File preview modal (fixes attachments not being viewable) ----------
@@ -400,6 +603,7 @@
     trainee.records.push({ id: uid(), date: t, timeIn: nowTimeStr(), timeOut: null, note: "", file: null });
     saveState();
     renderAll();
+    playTimeInSound();
   });
 
   document.getElementById("btnTimeOut").addEventListener("click", () => {
@@ -408,6 +612,7 @@
     open.timeOut = nowTimeStr();
     saveState();
     renderAll();
+    playTimeOutSound();
   });
 
   document.getElementById("btnAddManual").addEventListener("click", async () => {
@@ -634,9 +839,27 @@
     e.target.value = "";
   });
 
+  // ---------- Print (personal DTR — only the selected trainee's rows are printed) ----------
+  window.addEventListener("beforeprint", () => {
+    renderPrintHeader();
+    preparePrintFilter();
+  });
+  window.addEventListener("afterprint", clearPrintFilter);
+
   // ---------- Init ----------
   initTheme();
+  initSound();
   loadState();
   document.getElementById("mDate").value = todayStr();
   renderAll();
+
+  // ---------- Start screen ----------
+  document.getElementById("btnStart").addEventListener("click", () => {
+    const startScreen = document.getElementById("startScreen");
+    startScreen.classList.add("start-hide");
+    setTimeout(() => {
+      startScreen.style.display = "none";
+      document.getElementById("mainApp").classList.remove("app-hidden");
+    }, 250);
+  });
 })();
