@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OJT Daily Time Record — Registrar's Office</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="white" stroke-width="1.8"/><path d="M12 7v5l3.5 2" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <h1>Daily Time Record</h1>
+        <p>On-the-Job Training — Office of the College Registrar</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <button type="button" class="theme-toggle" id="btnThemeToggle" title="Toggle light / dark mode">🌙</button>
+      <div class="clock-box">
+        <div class="time" id="liveTime">--:--:--</div>
+        <div class="date" id="liveDate">Loading…</div>
+      </div>
+    </div>
+  </header>
+
+  <section class="settings-bar">
+    <div class="field">
+      <label for="traineeSelect">Trainee</label>
+      <select id="traineeSelect"></select>
+    </div>
+    <div class="field">
+      <label for="traineeName">Trainee name</label>
+      <input type="text" id="traineeName" placeholder="Juan Dela Cruz">
+    </div>
+    <div class="field">
+      <label for="supervisor">Supervisor</label>
+      <input type="text" id="supervisor" placeholder="Registrar in-charge">
+    </div>
+    <div class="field">
+      <label for="targetHours">Required OJT hours</label>
+      <input type="number" id="targetHours" min="1" value="486">
+    </div>
+    <div class="field">
+      <label>&nbsp;</label>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn-outline btn-sm" id="btnAddTrainee" style="flex:1;border-radius:8px;">+ Add trainee</button>
+        <button type="button" class="btn-outline btn-sm" id="btnRemoveTrainee" style="flex:1;border-radius:8px;">Remove</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel-grid">
+    <div class="card punch-card">
+      <div class="status-ring" id="statusRing">
+        <div class="status-icon" id="statusIcon">OFF<br>DUTY</div>
+      </div>
+      <div class="punch-title" id="punchTitle">Not clocked in</div>
+      <div class="punch-sub" id="punchSub">Tap Time In to start today's log.</div>
+      <div class="punch-buttons">
+        <button class="btn btn-in" id="btnTimeIn">Time In</button>
+        <button class="btn btn-out" id="btnTimeOut" disabled>Time Out</button>
+      </div>
+    </div>
+
+    <div class="card progress-card">
+      <h2>OJT hours progress</h2>
+      <div class="hours-readout">
+        <span class="big" id="hoursDone">0.0</span>
+        <span class="small">/ <span id="hoursTarget">486</span> hrs</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill" id="barFill" style="width:0%"></div></div>
+      <div class="mini-stats">
+        <div class="mini-stat">
+          <div class="label">Days logged</div>
+          <div class="val" id="daysLogged">0</div>
+        </div>
+        <div class="mini-stat">
+          <div class="label">Hours remaining</div>
+          <div class="val" id="hoursRemaining">486.0</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <details class="card form-card" id="manualForm">
+    <summary><span class="plus">+</span> Add or fix an entry manually</summary>
+    <div class="form-grid">
+      <div class="field">
+        <label for="mDate">Date</label>
+        <input type="date" id="mDate">
+      </div>
+      <div class="field">
+        <label for="mIn">Time in</label>
+        <input type="time" id="mIn">
+      </div>
+      <div class="field">
+        <label for="mOut">Time out</label>
+        <input type="time" id="mOut">
+      </div>
+      <div class="field">
+        <label for="mNote">Note (optional)</label>
+        <input type="text" id="mNote" placeholder="e.g. half day">
+      </div>
+      <div class="field">
+        <label for="mFile">Documentation (optional)</label>
+        <input type="file" id="mFile" accept="image/*,.pdf,application/pdf">
+      </div>
+      <button class="btn btn-in btn-sm" id="btnAddManual" style="flex:none;">Save entry</button>
+    </div>
+  </details>
+
+  <section class="card table-card">
+    <h2>Attendance log
+      <div class="log-actions">
+        <button class="btn-outline btn-sm" style="border-radius:8px;" id="btnExport" title="Spreadsheet-friendly export — opens in Excel/Sheets, does not include attached pictures">⬇ Export CSV</button>
+        <button class="btn-outline btn-sm" style="border-radius:8px;" id="btnExportBackup" title="Full backup — includes attached pictures, restorable later">⬇ Export Backup</button>
+        <button class="btn-outline btn-sm" style="border-radius:8px;" id="btnImportBackup" title="Restore a previously exported backup file">⬆ Import Backup</button>
+      </div>
+    </h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Trainee</th>
+          <th>Date</th>
+          <th>Time in</th>
+          <th>Time out</th>
+          <th>Rendered hours</th>
+          <th>Status</th>
+          <th>Note</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="logBody"></tbody>
+    </table>
+    <div id="emptyState" class="empty-state" style="display:none;">No entries yet. Time in above, or add one manually.</div>
+    <div class="table-foot">
+      <span class="count" id="rowCount">0 entries</span>
+      <button class="btn-outline btn-sm" style="border-radius:8px;" id="btnClearAll">Clear all data</button>
+    </div>
+  </section>
+
+  <footer class="note">Saved automatically in this browser — no account or server needed. Use Export Backup to save a copy (including attached pictures) you can restore later. Regular hours cap at 8/day, plus up to 2 hours of overtime.</footer>
+</div>
+
+<input type="file" id="attachFileInput" accept="image/*,.pdf,application/pdf" style="display:none">
+<input type="file" id="importFileInput" accept="application/json,.json" style="display:none">
+
+<div class="file-preview-overlay" id="filePreviewOverlay">
+  <div class="file-preview-box">
+    <div class="file-preview-head">
+      <span id="filePreviewName">Attachment</span>
+      <button class="icon-btn" id="closePreview" title="Close">✕</button>
+    </div>
+    <div class="file-preview-content" id="filePreviewContent"></div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
