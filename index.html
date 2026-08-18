@@ -10,10 +10,25 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="wrap">
+
+<div class="start-screen" id="startScreen">
+  <div class="start-card">
+    <div class="start-mark">
+      <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="white" stroke-width="1.6"/><path d="M12 7v5l3.5 2" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <h1 class="start-title">Office of the College Registrar</h1>
+    <p class="start-sub">Daily Time Record</p>
+    <button type="button" class="btn btn-in start-btn" id="btnStart">Start</button>
+  </div>
+</div>
+
+<div class="wrap app-hidden" id="mainApp">
 
   <header class="top">
     <div class="brand">
+      <button type="button" class="theme-toggle" id="btnNavToggle" title="Open menu">
+        <svg viewBox="0 0 24 24" fill="none" width="18" height="18"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
       <div class="brand-mark">
         <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="white" stroke-width="1.8"/><path d="M12 7v5l3.5 2" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </div>
@@ -23,7 +38,37 @@
       </div>
     </div>
     <div class="header-right">
-      <button type="button" class="theme-toggle" id="btnThemeToggle" title="Toggle light / dark mode">🌙</button>
+      <div class="settings-anchor">
+        <button type="button" class="theme-toggle" id="btnSettingsToggle" title="Settings">
+          <svg viewBox="0 0 24 24" fill="none" width="18" height="18"><path d="M12 15.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" stroke="currentColor" stroke-width="1.7"/><path d="M19.4 13.5a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V19.5a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1.08-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H4.5a2 2 0 110-4h.09A1.65 1.65 0 006.1 8.5a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H10.5a1.65 1.65 0 001-1.51V4.5a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V10.5a1.65 1.65 0 001.51 1H19.5a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="settings-panel" id="settingsPanel">
+          <div class="settings-panel-head">
+            <span>Settings</span>
+            <button type="button" class="icon-btn" id="closeSettingsPanel" title="Close">✕</button>
+          </div>
+          <div class="settings-row">
+            <div class="settings-row-label">
+              <span class="settings-row-icon" id="themeRowIcon">🌙</span>
+              <div>
+                <div class="settings-row-title">Dark mode</div>
+                <div class="settings-row-sub">Switch the app's color theme</div>
+              </div>
+            </div>
+            <button type="button" class="switch" id="btnThemeToggle" role="switch" aria-checked="true"><span class="switch-knob"></span></button>
+          </div>
+          <div class="settings-row">
+            <div class="settings-row-label">
+              <span class="settings-row-icon">🔊</span>
+              <div>
+                <div class="settings-row-title">Punch sound</div>
+                <div class="settings-row-sub">Chime when you time in / out</div>
+              </div>
+            </div>
+            <button type="button" class="switch" id="btnSoundToggle" role="switch" aria-checked="true"><span class="switch-knob"></span></button>
+          </div>
+        </div>
+      </div>
       <div class="clock-box">
         <div class="time" id="liveTime">--:--:--</div>
         <div class="date" id="liveDate">Loading…</div>
@@ -31,7 +76,50 @@
     </div>
   </header>
 
-  <section class="settings-bar">
+  <div class="nav-overlay" id="navOverlay"></div>
+  <nav class="nav-drawer" id="navDrawer" aria-hidden="true">
+    <div class="nav-drawer-head">
+      <div class="brand" style="gap:10px;">
+        <div class="brand-mark" style="width:34px;height:34px;border-radius:9px;">
+          <svg viewBox="0 0 24 24" fill="none" width="18" height="18"><circle cx="12" cy="12" r="9" stroke="white" stroke-width="1.8"/><path d="M12 7v5l3.5 2" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="nav-drawer-title">Menu</div>
+      </div>
+      <button type="button" class="icon-btn" id="closeNavDrawer" title="Close">✕</button>
+    </div>
+
+    <div class="nav-section">
+      <div class="nav-section-title">Go to</div>
+      <button type="button" class="nav-link" data-scroll="sectionDashboard"><span>🏠</span> Time in / progress</button>
+      <button type="button" class="nav-link" data-scroll="sectionTraineeSettings"><span>👤</span> Trainee settings</button>
+      <button type="button" class="nav-link" data-scroll="manualForm"><span>✍️</span> Add / fix entry</button>
+      <button type="button" class="nav-link" data-scroll="sectionLog"><span>📋</span> Attendance log</button>
+    </div>
+
+    <div class="nav-section">
+      <div class="nav-section-title">Trainees</div>
+      <div id="navTraineeList"></div>
+      <button type="button" class="btn-outline btn-sm" id="navAddTrainee" style="width:100%;border-radius:8px;margin-top:10px;">+ Add trainee</button>
+    </div>
+  </nav>
+
+  <div class="print-only print-header" id="printHeader">
+    <div class="print-title">Daily Time Record</div>
+    <div class="print-sub">On-the-Job Training — Office of the College Registrar</div>
+    <table class="print-meta">
+      <tr>
+        <td><strong>Name:</strong> <span id="printName">—</span></td>
+        <td><strong>Supervisor:</strong> <span id="printSupervisor">—</span></td>
+      </tr>
+      <tr>
+        <td><strong>Required hours:</strong> <span id="printTarget">—</span></td>
+        <td><strong>Rendered hours:</strong> <span id="printRendered">—</span></td>
+      </tr>
+    </table>
+    <div class="print-generated">Printed on <span id="printGeneratedDate">—</span></div>
+  </div>
+
+  <section class="settings-bar" id="sectionTraineeSettings">
     <div class="field">
       <label for="traineeSelect">Trainee</label>
       <select id="traineeSelect"></select>
@@ -57,7 +145,7 @@
     </div>
   </section>
 
-  <section class="panel-grid">
+  <section class="panel-grid" id="sectionDashboard">
     <div class="card punch-card">
       <div class="status-ring" id="statusRing">
         <div class="status-icon" id="statusIcon">OFF<br>DUTY</div>
@@ -117,7 +205,7 @@
     </div>
   </details>
 
-  <section class="card table-card">
+  <section class="card table-card" id="sectionLog">
     <h2>Attendance log
       <div class="log-actions">
         <button class="btn-outline btn-sm" style="border-radius:8px;" id="btnExport" title="Spreadsheet-friendly export — opens in Excel/Sheets, does not include attached pictures">⬇ Export CSV</button>
@@ -144,6 +232,17 @@
     <div class="table-foot">
       <span class="count" id="rowCount">0 entries</span>
       <button class="btn-outline btn-sm" style="border-radius:8px;" id="btnClearAll">Clear all data</button>
+    </div>
+
+    <div class="print-only print-signatures">
+      <div class="sig-block">
+        <div class="sig-line"></div>
+        <div class="sig-label">Trainee's Signature over Printed Name</div>
+      </div>
+      <div class="sig-block">
+        <div class="sig-line"></div>
+        <div class="sig-label">Supervisor's Signature over Printed Name</div>
+      </div>
     </div>
   </section>
 
