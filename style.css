@@ -617,7 +617,7 @@
   .form-card[open] summary .plus{transform:rotate(45deg);}
   .form-grid{
     display:grid;
-    grid-template-columns:repeat(5,1fr) auto;
+    grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
     gap:12px;
     margin-top:16px;
     align-items:end;
@@ -791,6 +791,88 @@
     color:var(--blue-400);
   }
 
+  /* ---------- 12-hour time picker ---------- */
+  .tp{display:flex;align-items:center;gap:6px;}
+  .tp select,
+  .field .tp select{
+    width:auto;flex:1;min-width:0;
+    border:1px solid var(--border);
+    background:var(--sky-50);
+    border-radius:8px;
+    padding:8px 6px;
+    font-size:14px;
+    font-family:'JetBrains Mono',monospace;
+    color:var(--ink);
+    outline:none;
+    cursor:pointer;
+  }
+  .tp select:focus{
+    border-color:var(--blue-400);
+    box-shadow:0 0 0 3px var(--blue-100);
+  }
+  .tp .tp-colon{color:var(--muted);font-weight:700;}
+
+  /* ---------- DTR month picker ---------- */
+  .month-pick{display:flex;align-items:center;gap:8px;}
+  .month-pick label{
+    font-size:11px;text-transform:uppercase;letter-spacing:0.06em;
+    color:var(--muted);font-weight:600;
+  }
+  .month-pick input{
+    border:1px solid var(--border);
+    background:var(--sky-50);
+    border-radius:8px;
+    padding:7px 10px;
+    font-size:13px;
+    font-family:'Inter',sans-serif;
+    color:var(--ink);
+    outline:none;
+  }
+  .month-pick input:focus{border-color:var(--blue-400);box-shadow:0 0 0 3px var(--blue-100);}
+
+  /* ---------- Edit time window ---------- */
+  .edit-overlay{
+    display:none;
+    position:fixed;inset:0;
+    background:rgba(3,0,20,0.82);
+    backdrop-filter:blur(4px);
+    z-index:1001;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+  }
+  .edit-overlay.open{display:flex;}
+  .edit-box{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    box-shadow:var(--glow-strong);
+    width:100%;
+    max-width:380px;
+    overflow:hidden;
+  }
+  .edit-head{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:14px 18px;
+    border-bottom:1px solid var(--border);
+    font-family:'Space Grotesk',sans-serif;
+    font-size:16px;font-weight:600;color:var(--ink);
+  }
+  .edit-body{padding:18px;display:flex;flex-direction:column;gap:16px;}
+  .edit-date{font-size:13px;color:var(--muted);}
+  .edit-hint{font-size:12px;color:var(--muted-dim);margin-top:6px;}
+  .edit-preview{
+    font-family:'JetBrains Mono',monospace;
+    font-size:13px;color:var(--ink);
+    min-height:18px;
+  }
+  .edit-preview.warn{color:var(--amber-600);font-family:'Inter',sans-serif;line-height:1.4;}
+  .edit-foot{
+    display:flex;justify-content:flex-end;gap:10px;
+    padding:14px 18px;
+    border-top:1px solid var(--border);
+  }
+
   /* ---------- Print-only elements (hidden on screen) ---------- */
   .print-only{display:none;}
 
@@ -926,4 +1008,95 @@
       margin-bottom:6px;
     }
     .sig-label{font-size:10.5px;color:#333;}
+
+    /* ===== DTR sheet — Civil Service Form No. 48 (from DTR_Template.xlsx), two copies per page ===== */
+    #sectionLog,
+    .edit-overlay{display:none !important;}
+    .dtr-sheet{
+      display:flex;
+      gap:9mm;
+      align-items:flex-start;
+      font-family:Calibri, Carlito, "Segoe UI", Arial, sans-serif;
+      color:#000;
+      page-break-inside:avoid;
+    }
+    .dtr-copy{flex:1 1 0;min-width:0;}
+    .dtr-copy .f-form{font-size:5pt;font-style:italic;margin-bottom:1.5mm;}
+    .dtr-copy .f-title{font-size:10.5pt;font-weight:700;text-align:center;margin-bottom:2mm;}
+    .dtr-copy .f-name{
+      border-bottom:1px solid #000;
+      text-align:center;
+      font-size:8pt;font-weight:700;font-style:italic;
+      min-height:4.5mm;line-height:4.5mm;
+    }
+    .dtr-copy .f-namelabel{text-align:center;font-size:7pt;font-weight:700;font-style:italic;margin:0.5mm 0 1mm;}
+    .dtr-copy .f-month,
+    .dtr-copy .f-hours{font-size:7pt;font-style:italic;line-height:1.5;}
+    .dtr-copy .f-fill{font-style:normal;font-weight:700;margin-left:2mm;}
+    .dtr-copy .f-hours{display:flex;justify-content:space-between;margin-bottom:1.5mm;}
+    .dtr-copy .f-hours-r{width:52%;}
+    .dtr-copy .f-blank{display:inline-block;width:42%;border-bottom:1px solid #000;margin-left:1mm;}
+
+    .dtr-sheet .dtr-table{
+      width:100% !important;
+      min-width:0 !important;
+      table-layout:fixed;
+      border-collapse:collapse !important;
+      margin:0;
+    }
+    .dtr-sheet .dtr-table th,
+    .dtr-sheet .dtr-table td,
+    .dtr-sheet .dtr-table thead th:last-child,
+    .dtr-sheet .dtr-table tbody td:last-child{
+      display:table-cell !important;
+      border:1px solid #000 !important;
+      padding:0 0.6mm !important;
+      height:5.1mm;
+      font-family:Calibri, Carlito, "Segoe UI", Arial, sans-serif !important;
+      font-size:7pt !important;
+      font-weight:400 !important;
+      line-height:1.15;
+      text-align:center;
+      text-transform:none !important;
+      letter-spacing:0 !important;
+      color:#000 !important;
+      background:#fff !important;
+      vertical-align:middle;
+      overflow:hidden;
+    }
+    .dtr-sheet .dtr-table th.h-days{text-align:left;font-weight:700 !important;width:auto;}
+    .dtr-sheet .dtr-table th.h-main{font-weight:700 !important;height:7mm;}
+    .dtr-sheet .dtr-table th.h-under{font-family:"Times New Roman", Times, serif !important;font-weight:400 !important;font-size:7pt !important;}
+    .dtr-sheet .dtr-table th.h-sub,
+    .dtr-sheet .dtr-table thead th.h-sub:last-child{font-size:5pt !important;font-weight:700 !important;font-style:italic;height:5.4mm;}
+    .dtr-sheet .dtr-table td.d-day{text-align:right;font-weight:700 !important;padding-right:1mm !important;}
+    .dtr-sheet .dtr-table tr.d-total td{height:4.2mm;text-align:left;font-size:6.5pt !important;}
+    .dtr-sheet .dtr-table tr.d-total td:nth-child(2),
+    .dtr-sheet .dtr-table tr.d-total td:nth-child(3){text-align:center;}
+    .dtr-sheet .dtr-table tr.d-total .d-rendered{float:right;font-weight:400;font-style:italic;}
+    .dtr-sheet .dtr-table tbody tr:hover{background:transparent !important;}
+
+    .dtr-copy .f-certify{
+      border-top:1px solid #000;
+      margin-top:0;
+      padding-top:0.8mm;
+      font-size:6pt;font-style:italic;line-height:1.25;
+    }
+    .dtr-copy .f-sigbox{
+      position:relative;
+      margin-top:4mm;
+      height:9mm;
+      border-top:1px solid #000;
+      border-bottom:1px solid #000;
+    }
+    .dtr-copy .f-sup{
+      position:absolute;right:6%;bottom:0.6mm;
+      font-size:7pt;font-weight:700;
+    }
+    .dtr-copy .f-incharge{
+      text-align:right;
+      padding-right:12%;
+      margin-top:0.6mm;
+      font-size:7pt;font-weight:700;font-style:italic;
+    }
   }
