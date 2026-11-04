@@ -5,8 +5,7 @@
   const THEME_KEY = "ojt_dtr_theme_v1";
   const SOUND_KEY = "ojt_dtr_sound_v1";
   const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4MB cap per attachment
-  const REGULAR_CAP = 8;   // regular hours counted per day
-  const OT_CAP = 2;        // extra overtime hours allowed per day
+  const REGULAR_CAP = 8;   // pang-status lang (Full day / Undertime), hindi cap ng hours
 
   let store = { trainees: [], activeId: null };
   let attachTargetId = null;
@@ -175,8 +174,7 @@
       renderAll();
       closeNavDrawer();
       setTimeout(() => {
-        renderPrintHeader();
-        preparePrintFilter();
+        renderDtrSheet();
         window.print();
       }, 220);
       return;
@@ -273,14 +271,16 @@
     if(end < start) end += 24*60; // crossed midnight
     return Math.max(0, (end-start)/60);
   }
-  // Regular hours capped at 8/day, overtime capped at an extra 2 hours.
-  // Anything actually worked beyond 10 hours total is not counted.
+  // Actual hours lang: time out − time in. Walang cap, walang OT split.
   function computeHours(dateStr, inT, outT){
     const raw = hoursBetween(dateStr, inT, outT);
-    const regular = Math.min(raw, REGULAR_CAP);
-    const ot = Math.min(Math.max(raw - REGULAR_CAP, 0), OT_CAP);
-    const rendered = regular + ot;
-    return { raw, regular, ot, rendered };
+    const rendered = Math.round(raw * 100) / 100; // 2 decimals per entry
+    return { raw, rendered };
+  }
+  function fmtHrs(n){ return String(Number(n.toFixed(2))); } // 10 -> "10", 8.5 -> "8.5"
+  function totalHours(trainee){
+    const sum = trainee.records.reduce((acc,r) => acc + computeHours(r.date, r.timeIn, r.timeOut).rendered, 0);
+    return Math.round(sum * 100) / 100;
   }
   function escapeHtml(str){
     return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -293,6 +293,117 @@
       reader.readAsDataURL(file);
     });
   }
+
+  // ---------- 12-hour time picker (hour / minute / AM-PM) ----------
+  // Replaces <input type="time"> so the time never shows up in 24-hour format.
+  // get() still returns "HH:MM" (24-hr) so the saved data and computation stay the same.
+  function pad2(n){ return String(n).padStart(2,"0"); }
+  function createTimePicker(el, onChange){
+    el.innerHTML = "";
+    function makeSelect(label){
+      const sel = document.createElement("select");
+      sel.setAttribute("aria-label", label);
+      return sel;
+    }
+    const hh = makeSelect("Hour"), mm = makeSelect("Minute"), ap = makeSelect("AM or PM");
+    const blank = document.createElement("option");
+    blank.value = ""; blank.textContent = "--";
+    hh.appendChild(blank);
+    for(let i=1;i<=12;i++){
+      const o = document.createElement("option");
+      o.value = String(i); o.textContent = String(i);
+      hh.appendChild(o);
+    }
+    for(let i=0;i<60;i++){
+      const o = document.createElement("option");
+      o.value = pad2(i); o.textContent = pad2(i);
+      mm.appendChild(o);
+    }
+    ["AM","PM"].forEach(v => {
+      const o = document.createElement("option");
+      o.value = v; o.textContent = v;
+      ap.appendChild(o);
+    });
+    const colon = document.createElement("span");
+    colon.className = "tp-colon"; colon.textContent = ":";
+    el.append(hh, colon, mm, ap);
+    [hh, mm, ap].forEach(x => x.addEventListener("change", () => { if(onChange) onChange(); }));
+
+    return {
+      get(){
+        if(!hh.value) return "";
+        let h = Number(hh.value) % 12;
+        if(ap.value === "PM") h += 12;
+        return pad2(h) + ":" + mm.value;
+      },
+      set(val){
+        if(!val){ hh.value = ""; mm.value = "00"; ap.value = "AM"; return; }
+        const [h, m] = val.split(":").map(Number);
+        hh.value = String(((h + 11) % 12) + 1);
+        mm.value = pad2(m);
+        ap.value = h >= 12 ? "PM" : "AM";
+      }
+    };
+  }
+
+  const mInPicker  = createTimePicker(document.getElementById("mIn"));
+  const mOutPicker = createTimePicker(document.getElementById("mOut"));
+  mInPicker.set(""); mOutPicker.set("");
+
+  // ---------- Edit time window ----------
+  let editTargetId = null;
+  const eInPicker  = createTimePicker(document.getElementById("eIn"),  updateEditPreview);
+  const eOutPicker = createTimePicker(document.getElementById("eOut"), updateEditPreview);
+
+  function updateEditPreview(){
+    const el = document.getElementById("editPreview");
+    const inT = eInPicker.get(), outT = eOutPicker.get();
+    el.classList.remove("warn");
+    if(inT && outT){
+      const { rendered } = computeHours(null, inT, outT);
+      if(outT < inT){
+        el.classList.add("warn");
+        el.textContent = "Time out is earlier than Time in — this will count as an overnight shift (" + fmtHrs(rendered) + " hrs). Check AM/PM.";
+      } else {
+        el.textContent = "Rendered: " + fmtHrs(rendered) + " hrs";
+      }
+    } else if(inT){
+      el.textContent = "Still on duty — no hours counted yet.";
+    } else {
+      el.textContent = "";
+    }
+  }
+  function openEdit(id){
+    const owner = findRecordOwner(id);
+    if(!owner) return;
+    editTargetId = id;
+    document.getElementById("editDate").textContent = fmtDateLong(owner.record.date);
+    eInPicker.set(owner.record.timeIn || "");
+    eOutPicker.set(owner.record.timeOut || "");
+    updateEditPreview();
+    document.getElementById("editOverlay").classList.add("open");
+  }
+  function closeEdit(){
+    document.getElementById("editOverlay").classList.remove("open");
+    editTargetId = null;
+  }
+  document.getElementById("closeEdit").addEventListener("click", closeEdit);
+  document.getElementById("editCancel").addEventListener("click", closeEdit);
+  document.getElementById("editOverlay").addEventListener("click", (e) => {
+    if(e.target.id === "editOverlay") closeEdit();
+  });
+  document.addEventListener("keydown", (e) => { if(e.key === "Escape") closeEdit(); });
+  document.getElementById("editSave").addEventListener("click", () => {
+    const owner = editTargetId && findRecordOwner(editTargetId);
+    if(!owner){ closeEdit(); return; }
+    const inT = eInPicker.get();
+    if(!inT){ alert("Please set a Time in."); return; }
+    owner.record.timeIn = inT;
+    owner.record.timeOut = eOutPicker.get() || null;
+    saveState();
+    renderAll();
+    closeEdit();
+  });
 
   // ---------- Live clock ----------
   function tickClock(){
@@ -331,13 +442,13 @@
     list.innerHTML = "";
     store.trainees.forEach(t => {
       const target = Number(t.targetHours) || 1;
-      const total = t.records.reduce((sum,r) => sum + computeHours(r.date, r.timeIn, r.timeOut).rendered, 0);
+      const total = totalHours(t);
       const item = document.createElement("div");
       item.className = "nav-trainee-item" + (t.id === store.activeId ? " active" : "");
       item.innerHTML = `
         <button type="button" class="nav-trainee-select" data-trainee="${t.id}">
           <span class="nav-trainee-name">${escapeHtml(t.name || "Unnamed trainee")}</span>
-          <span class="nav-trainee-hours">${total.toFixed(1)} / ${target} hrs</span>
+          <span class="nav-trainee-hours">${fmtHrs(total)} / ${target} hrs</span>
         </button>
         <button type="button" class="icon-btn" data-print-trainee="${t.id}" title="Print ${escapeHtml(t.name || "this trainee")}'s DTR">🖨</button>
       `;
@@ -377,9 +488,9 @@
       btnIn.disabled = !!doneToday;
       btnOut.disabled = true;
       if(doneToday){
-        const { rendered, ot } = computeHours(t, doneToday.timeIn, doneToday.timeOut);
+        const { rendered } = computeHours(t, doneToday.timeIn, doneToday.timeOut);
         title.textContent = "Day complete";
-        sub.textContent = "Logged " + rendered.toFixed(1) + " hrs today" + (ot > 0 ? " (incl. " + ot.toFixed(1) + " OT)" : "");
+        sub.textContent = "Logged " + fmtHrs(rendered) + " hrs today";
       } else {
         title.textContent = "Not clocked in";
         sub.textContent = "Tap Time In to start today's log.";
@@ -393,19 +504,18 @@
   function renderProgress(){
     const trainee = activeTrainee();
     const target = Number(trainee.targetHours) || 1;
-    const total = trainee.records.reduce((sum,r) => sum + computeHours(r.date, r.timeIn, r.timeOut).rendered, 0);
+    const total = totalHours(trainee);
     const pct = Math.min(100, (total/target)*100);
-    document.getElementById("hoursDone").textContent = total.toFixed(1);
+    document.getElementById("hoursDone").textContent = fmtHrs(total);
     document.getElementById("hoursTarget").textContent = target;
     document.getElementById("barFill").style.width = pct.toFixed(1)+"%";
     document.getElementById("daysLogged").textContent = trainee.records.filter(r=>r.timeIn && r.timeOut).length;
-    document.getElementById("hoursRemaining").textContent = Math.max(0, target-total).toFixed(1);
+    document.getElementById("hoursRemaining").textContent = fmtHrs(Math.max(0, target-total));
   }
 
   function statusPill(r){
     if(!r.timeOut) return '<span class="pill pill-open">Ongoing</span>';
-    const { rendered, ot } = computeHours(r.date, r.timeIn, r.timeOut);
-    if(ot > 0) return '<span class="pill pill-ot">Full day + OT</span>';
+    const { rendered } = computeHours(r.date, r.timeIn, r.timeOut);
     if(rendered >= REGULAR_CAP) return '<span class="pill pill-full">Full day</span>';
     return '<span class="pill pill-under">Undertime</span>';
   }
@@ -432,22 +542,19 @@
       store.trainees.forEach(trainee => {
         if(trainee.records.length === 0) return;
         const sorted = [...trainee.records].sort((a,b) => b.date.localeCompare(a.date) || (a.timeIn||"").localeCompare(b.timeIn||""));
-        const traineeTotal = trainee.records.reduce((sum,r) => sum + computeHours(r.date, r.timeIn, r.timeOut).rendered, 0);
+        const traineeTotal = totalHours(trainee);
 
         const headerRow = document.createElement("tr");
         headerRow.className = "group-header-row";
         headerRow.setAttribute("data-trainee-id", trainee.id);
-        headerRow.innerHTML = `<td colspan="8"><div class="group-header">${escapeHtml(trainee.name || "Unnamed trainee")} <span class="group-meta">${sorted.length} ${sorted.length===1?"entry":"entries"} · ${traineeTotal.toFixed(1)} hrs total</span></div></td>`;
+        headerRow.innerHTML = `<td colspan="8"><div class="group-header">${escapeHtml(trainee.name || "Unnamed trainee")} <span class="group-meta">${sorted.length} ${sorted.length===1?"entry":"entries"} · ${fmtHrs(traineeTotal)} hrs total</span></div></td>`;
         body.appendChild(headerRow);
 
         sorted.forEach(r => {
           const tr = document.createElement("tr");
           tr.setAttribute("data-trainee-id", trainee.id);
-          const { ot, rendered } = computeHours(r.date, r.timeIn, r.timeOut);
-          // Always show the total rendered time for the day first, with OT noted alongside.
-          const hoursCell = r.timeOut
-            ? rendered.toFixed(1) + " hrs" + (ot > 0 ? " (incl. " + ot.toFixed(1) + " OT)" : "")
-            : "—";
+          const { rendered } = computeHours(r.date, r.timeIn, r.timeOut);
+          const hoursCell = r.timeOut ? fmtHrs(rendered) + " hrs" : "—";
           const fileLabel = r.file ? escapeHtml(r.file.name) : "";
           tr.innerHTML = `
             <td class="trainee-cell">${escapeHtml(trainee.name || "Unnamed trainee")}</td>
@@ -475,31 +582,113 @@
       (traineesWithEntries > 1 ? " across " + traineesWithEntries + " trainees" : "");
   }
 
-  // ---------- Printable header (fills in the paper-only summary block) ----------
-  function renderPrintHeader(){
-    const trainee = activeTrainee();
-    const target = Number(trainee.targetHours) || 1;
-    const total = trainee.records.reduce((sum,r) => sum + computeHours(r.date, r.timeIn, r.timeOut).rendered, 0);
-    document.getElementById("printName").textContent = trainee.name || "—";
-    document.getElementById("printSupervisor").textContent = trainee.supervisor || "—";
-    document.getElementById("printTarget").textContent = target + " hrs";
-    document.getElementById("printRendered").textContent = total.toFixed(1) + " hrs";
-    document.getElementById("printGeneratedDate").textContent =
-      new Date().toLocaleDateString(undefined, { month:'long', day:'numeric', year:'numeric' });
+  // ---------- Printable DTR (same layout as the paper template) ----------
+  // Columns: Date | No. (day of month 1–31) | Arrival (= time in, 12-hr) | Out (12-hr) | Hours
+  let printMonthFor = null;
+  function latestMonthKey(trainee){
+    const dates = trainee.records.map(r => r.date).sort();
+    return dates.length ? dates[dates.length-1].slice(0,7) : todayStr().slice(0,7);
+  }
+  // Default the month picker to the active trainee's latest month whenever the trainee changes
+  function syncPrintMonth(){
+    const t = activeTrainee();
+    if(printMonthFor !== t.id){
+      document.getElementById("printMonth").value = defaultPairStart(t);
+      printMonthFor = t.id;
+    }
   }
 
-  // Only the active trainee's rows should appear on paper — each trainee prints their own DTR.
-  function preparePrintFilter(){
-    const activeId = activeTrainee().id;
-    document.querySelectorAll("#logBody tr[data-trainee-id]").forEach(tr => {
-      if(tr.getAttribute("data-trainee-id") !== activeId){
-        tr.classList.add("print-hide-row");
-      }
+  // One form copy for one month
+  function dtrCopyHtml(trainee, ym){
+    const [y, m] = ym.split("-").map(Number);
+
+    const byDay = {};
+    trainee.records.forEach(r => {
+      if(r.date.slice(0,7) !== ym) return;
+      const d = Number(r.date.slice(8,10));
+      (byDay[d] = byDay[d] || []).push(r);
     });
+
+    let totalRendered = 0, rows = "";
+    for(let d=1; d<=31; d++){
+      const list = (byDay[d] || []).sort((a,b) => (a.timeIn||"").localeCompare(b.timeIn||""));
+      // Time in -> ARRIVAL (A.M. if before 12:00 NN, else P.M.)
+      // Time out -> DEPARTURE (A.M. if at/before 12:00 NN, else P.M.)
+      const cell = { amIn:[], amOut:[], pmIn:[], pmOut:[] };
+      let dayHrs = 0, hasDone = false;
+      list.forEach(r => {
+        if(!r.timeIn) return;
+        (r.timeIn < "12:00" ? cell.amIn : cell.pmIn).push(fmtTime12(r.timeIn));
+        if(r.timeOut){
+          const outIsAm = r.timeOut <= "12:00" && r.timeOut > r.timeIn;
+          (outIsAm ? cell.amOut : cell.pmOut).push(fmtTime12(r.timeOut));
+          dayHrs += computeHours(r.date, r.timeIn, r.timeOut).rendered;
+          hasDone = true;
+        }
+      });
+      if(hasDone){
+        dayHrs = Math.round(dayHrs * 100) / 100;
+        totalRendered += dayHrs;
+      }
+      // Under Time (Hours / Minutes) cells are intentionally left blank — to be filled in by hand
+      rows += `<tr><td class="d-day">${d}</td>` +
+        `<td>${cell.amIn.join("<br>")}</td><td>${cell.amOut.join("<br>")}</td>` +
+        `<td>${cell.pmIn.join("<br>")}</td><td>${cell.pmOut.join("<br>")}</td>` +
+        `<td></td><td></td></tr>`;
+    }
+    totalRendered = Math.round(totalRendered * 100) / 100;
+    rows += `<tr class="d-total"><td colspan="5"><b>TOTAL</b><span class="d-rendered">${fmtHrs(totalRendered)} hrs rendered</span></td><td></td><td></td></tr>`;
+
+    const monthText = new Date(y, m-1, 1).toLocaleDateString("en-US", { month:"long", year:"numeric" });
+    return `
+      <div class="dtr-copy">
+        <div class="f-form">Civil Service Form No. 48</div>
+        <div class="f-title">DAILY TIME RECORD</div>
+        <div class="f-name">${escapeHtml(trainee.name || "")}</div>
+        <div class="f-namelabel">(Name)</div>
+        <div class="f-month">For the month of <span class="f-fill">${escapeHtml(monthText)}</span></div>
+        <div class="f-hours">
+          <div class="f-hours-l">Official hours of arrival<br>and departure</div>
+          <div class="f-hours-r">
+            <div>Regular Days <span class="f-blank"></span></div>
+            <div>Saturdays <span class="f-blank"></span></div>
+          </div>
+        </div>
+        <table class="dtr-table">
+          <colgroup><col style="width:10%"><col style="width:14.5%"><col style="width:15%"><col style="width:15.5%"><col style="width:15.5%"><col style="width:14.5%"><col style="width:15%"></colgroup>
+          <thead>
+            <tr><th rowspan="2" class="h-days">Days</th><th colspan="2" class="h-main">A. M.</th><th colspan="2" class="h-main">P. M.</th><th colspan="2" class="h-main h-under">UNDER<br>TIME</th></tr>
+            <tr><th class="h-sub">ARRIVAL</th><th class="h-sub">DEPARTURE</th><th class="h-sub">ARRIVAL</th><th class="h-sub">DEPARTURE</th><th class="h-sub">Hours</th><th class="h-sub">Minutes</th></tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+        <div class="f-certify">I CERTIFY on my honor that the above is a true and correct report of the hours of work performed, record of which was made daily at the time of arrival and departure from office.</div>
+        <div class="f-sigbox"><span class="f-sup">${escapeHtml(trainee.supervisor || "")}</span></div>
+        <div class="f-incharge">In-Charge</div>
+      </div>`;
   }
-  function clearPrintFilter(){
-    document.querySelectorAll("#logBody tr.print-hide-row").forEach(tr => tr.classList.remove("print-hide-row"));
+
+  // Left copy = selected month, right copy = the next month (Aug | Sep, then Oct | Nov, ...)
+  function monthIndex(ym){ const [y, m] = ym.split("-").map(Number); return y*12 + (m-1); }
+  function keyFromIndex(i){ return Math.floor(i/12) + "-" + pad2((i%12) + 1); }
+  function defaultPairStart(trainee){
+    const months = trainee.records.map(r => r.date.slice(0,7)).sort();
+    if(!months.length) return todayStr().slice(0,7);
+    const first = monthIndex(months[0]), last = monthIndex(months[months.length-1]);
+    return keyFromIndex(first + Math.floor((last - first) / 2) * 2); // pairs counted from the first month
   }
+  function renderDtrSheet(){
+    const trainee = activeTrainee();
+    let ym = document.getElementById("printMonth").value;
+    if(!/^\d{4}-\d{2}$/.test(ym)) ym = defaultPairStart(trainee);
+    const next = keyFromIndex(monthIndex(ym) + 1);
+    document.getElementById("dtrSheet").innerHTML = dtrCopyHtml(trainee, ym) + dtrCopyHtml(trainee, next);
+  }
+  document.getElementById("printMonth").addEventListener("change", renderDtrSheet);
+  document.getElementById("btnPrintDtr").addEventListener("click", () => {
+    renderDtrSheet();
+    window.print();
+  });
 
   function renderAll(){
     renderTraineeSelect();
@@ -508,7 +697,8 @@
     renderPunchPanel();
     renderProgress();
     renderTable();
-    renderPrintHeader();
+    syncPrintMonth();
+    renderDtrSheet();
   }
 
   // ---------- File preview modal (fixes attachments not being viewable) ----------
@@ -618,8 +808,8 @@
   document.getElementById("btnAddManual").addEventListener("click", async () => {
     const trainee = activeTrainee();
     const date = document.getElementById("mDate").value;
-    const inT = document.getElementById("mIn").value;
-    const outT = document.getElementById("mOut").value;
+    const inT = mInPicker.get();
+    const outT = mOutPicker.get();
     const note = document.getElementById("mNote").value.trim();
     const fileInput = document.getElementById("mFile");
     if(!date || !inT){
@@ -646,8 +836,8 @@
     saveState();
     renderAll();
     document.getElementById("mDate").value = "";
-    document.getElementById("mIn").value = "";
-    document.getElementById("mOut").value = "";
+    mInPicker.set("");
+    mOutPicker.set("");
     document.getElementById("mNote").value = "";
     fileInput.value = "";
     document.getElementById("manualForm").open = false;
@@ -669,20 +859,7 @@
     }
 
     if(editId){
-      const owner = findRecordOwner(editId);
-      if(!owner) return;
-      const r = owner.record;
-      const newIn = prompt("Time in (HH:MM, 24-hr):", r.timeIn || "");
-      if(newIn === null) return;
-      const newOut = prompt("Time out (HH:MM, 24-hr) — leave blank if ongoing:", r.timeOut || "");
-      if(newOut === null) return;
-      const timePattern = /^([01]\d|2[0-3]):([0-5]\d)$/;
-      if(newIn && !timePattern.test(newIn)){ alert("Invalid time in format."); return; }
-      if(newOut && !timePattern.test(newOut)){ alert("Invalid time out format."); return; }
-      r.timeIn = newIn || r.timeIn;
-      r.timeOut = newOut || null;
-      saveState();
-      renderAll();
+      openEdit(editId);
     }
 
     if(attachId){
@@ -731,22 +908,20 @@
   document.getElementById("btnExport").addEventListener("click", () => {
     const totalRecords = store.trainees.reduce((n,t) => n + t.records.length, 0);
     if(totalRecords === 0){ alert("Wala pang entries na pwedeng i-export."); return; }
-    const rows = [["Trainee","Date","Time In","Time Out","Regular Hours","OT Hours","Rendered Hours","Status","Note","Attachment"]];
+    const rows = [["Trainee","Date","Time In","Time Out","Rendered Hours","Status","Note","Attachment"]];
     store.trainees.forEach(trainee => {
       [...trainee.records].sort((a,b)=>a.date.localeCompare(b.date)).forEach(r => {
-        const { regular, ot, rendered } = computeHours(r.date, r.timeIn, r.timeOut);
+        const { rendered } = computeHours(r.date, r.timeIn, r.timeOut);
         let status = "Ongoing";
         if(r.timeOut){
-          status = ot > 0 ? "Full day + OT" : (rendered >= REGULAR_CAP ? "Full day" : "Undertime");
+          status = rendered >= REGULAR_CAP ? "Full day" : "Undertime";
         }
         rows.push([
           trainee.name || "Unnamed trainee",
           r.date,
           r.timeIn || "",
           r.timeOut || "",
-          r.timeOut ? regular.toFixed(2) : "",
-          r.timeOut ? ot.toFixed(2) : "",
-          r.timeOut ? rendered.toFixed(2) : "",
+          r.timeOut ? fmtHrs(rendered) : "",
           status,
           r.note || "",
           r.file ? r.file.name : ""
@@ -839,12 +1014,8 @@
     e.target.value = "";
   });
 
-  // ---------- Print (personal DTR — only the selected trainee's rows are printed) ----------
-  window.addEventListener("beforeprint", () => {
-    renderPrintHeader();
-    preparePrintFilter();
-  });
-  window.addEventListener("afterprint", clearPrintFilter);
+  // ---------- Print (DTR template for the selected trainee + month) ----------
+  window.addEventListener("beforeprint", renderDtrSheet);
 
   // ---------- Init ----------
   initTheme();
