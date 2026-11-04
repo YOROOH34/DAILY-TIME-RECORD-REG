@@ -103,22 +103,6 @@
     </div>
   </nav>
 
-  <div class="print-only print-header" id="printHeader">
-    <div class="print-title">Daily Time Record</div>
-    <div class="print-sub">On-the-Job Training — Office of the College Registrar</div>
-    <table class="print-meta">
-      <tr>
-        <td><strong>Name:</strong> <span id="printName">—</span></td>
-        <td><strong>Supervisor:</strong> <span id="printSupervisor">—</span></td>
-      </tr>
-      <tr>
-        <td><strong>Required hours:</strong> <span id="printTarget">—</span></td>
-        <td><strong>Rendered hours:</strong> <span id="printRendered">—</span></td>
-      </tr>
-    </table>
-    <div class="print-generated">Printed on <span id="printGeneratedDate">—</span></div>
-  </div>
-
   <section class="settings-bar" id="sectionTraineeSettings">
     <div class="field">
       <label for="traineeSelect">Trainee</label>
@@ -186,12 +170,12 @@
         <input type="date" id="mDate">
       </div>
       <div class="field">
-        <label for="mIn">Time in</label>
-        <input type="time" id="mIn">
+        <label>Time in</label>
+        <div class="tp" id="mIn"></div>
       </div>
       <div class="field">
-        <label for="mOut">Time out</label>
-        <input type="time" id="mOut">
+        <label>Time out</label>
+        <div class="tp" id="mOut"></div>
       </div>
       <div class="field">
         <label for="mNote">Note (optional)</label>
@@ -208,6 +192,11 @@
   <section class="card table-card" id="sectionLog">
     <h2>Attendance log
       <div class="log-actions">
+        <div class="month-pick" title="Month of the LEFT copy — the right copy prints the next month">
+          <label for="printMonth">DTR from</label>
+          <input type="month" id="printMonth" placeholder="YYYY-MM">
+        </div>
+        <button class="btn-outline btn-sm" style="border-radius:8px;" id="btnPrintDtr" title="Print the DTR: selected month on the left, next month on the right">🖨 Print DTR</button>
         <button class="btn-outline btn-sm" style="border-radius:8px;" id="btnExport" title="Spreadsheet-friendly export — opens in Excel/Sheets, does not include attached pictures">⬇ Export CSV</button>
         <button class="btn-outline btn-sm" style="border-radius:8px;" id="btnExportBackup" title="Full backup — includes attached pictures, restorable later">⬇ Export Backup</button>
         <button class="btn-outline btn-sm" style="border-radius:8px;" id="btnImportBackup" title="Restore a previously exported backup file">⬆ Import Backup</button>
@@ -233,20 +222,12 @@
       <span class="count" id="rowCount">0 entries</span>
       <button class="btn-outline btn-sm" style="border-radius:8px;" id="btnClearAll">Clear all data</button>
     </div>
-
-    <div class="print-only print-signatures">
-      <div class="sig-block">
-        <div class="sig-line"></div>
-        <div class="sig-label">Trainee's Signature over Printed Name</div>
-      </div>
-      <div class="sig-block">
-        <div class="sig-line"></div>
-        <div class="sig-label">Supervisor's Signature over Printed Name</div>
-      </div>
-    </div>
   </section>
 
-  <footer class="note">Saved automatically in this browser — no account or server needed. Use Export Backup to save a copy (including attached pictures) you can restore later. Regular hours cap at 8/day, plus up to 2 hours of overtime.</footer>
+  <!-- Printable DTR (Civil Service Form No. 48 — two copies per page) — hidden on screen, filled by script.js -->
+  <div class="print-only dtr-sheet" id="dtrSheet"></div>
+
+  <footer class="note">Saved automatically in this browser — no account or server needed. Use Export Backup to save a copy (including attached pictures) you can restore later. Hours rendered are computed from the actual time in and time out.</footer>
 </div>
 
 <input type="file" id="attachFileInput" accept="image/*,.pdf,application/pdf" style="display:none">
@@ -259,6 +240,32 @@
       <button class="icon-btn" id="closePreview" title="Close">✕</button>
     </div>
     <div class="file-preview-content" id="filePreviewContent"></div>
+  </div>
+</div>
+
+<div class="edit-overlay" id="editOverlay">
+  <div class="edit-box" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+    <div class="edit-head">
+      <span id="editTitle">Edit time</span>
+      <button type="button" class="icon-btn" id="closeEdit" title="Close">✕</button>
+    </div>
+    <div class="edit-body">
+      <div class="edit-date" id="editDate"></div>
+      <div class="field">
+        <label>Time in</label>
+        <div class="tp" id="eIn"></div>
+      </div>
+      <div class="field">
+        <label>Time out</label>
+        <div class="tp" id="eOut"></div>
+        <div class="edit-hint">Leave Time out as "--" if still on duty.</div>
+      </div>
+      <div class="edit-preview" id="editPreview"></div>
+    </div>
+    <div class="edit-foot">
+      <button type="button" class="btn-outline btn-sm" id="editCancel" style="border-radius:8px;">Cancel</button>
+      <button type="button" class="btn btn-in btn-sm" id="editSave" style="flex:none;">Save</button>
+    </div>
   </div>
 </div>
 
