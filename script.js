@@ -148,13 +148,33 @@
     if(e.key === "Escape") closeNavDrawer();
   });
 
-  document.querySelectorAll(".nav-link[data-scroll]").forEach(btn => {
+  // ---------- Screens: only the section picked in the menu is displayed ----------
+  const VIEW_TITLES = {
+    dashboard: "Time in / progress",
+    trainee:   "Trainee settings",
+    entry:     "Add / fix entry",
+    log:       "Attendance log"
+  };
+  function showView(name){
+    if(!VIEW_TITLES[name]) name = "dashboard";
+    document.querySelectorAll("[data-panel]").forEach(el => {
+      el.classList.toggle("view-hidden", el.getAttribute("data-panel") !== name);
+    });
+    document.querySelectorAll(".nav-link[data-panel-target]").forEach(b => {
+      b.classList.toggle("active", b.getAttribute("data-panel-target") === name);
+    });
+    document.getElementById("viewCrumb").textContent = VIEW_TITLES[name];
+    window.scrollTo(0, 0);
+  }
+  function renderActiveChip(){
+    const t = activeTrainee();
+    document.getElementById("activeTraineeName").textContent = (t && t.name) ? t.name : "Unnamed trainee";
+  }
+
+  document.querySelectorAll(".nav-link[data-panel-target]").forEach(btn => {
     btn.addEventListener("click", () => {
-      const target = document.getElementById(btn.getAttribute("data-scroll"));
+      showView(btn.getAttribute("data-panel-target"));
       closeNavDrawer();
-      if(target){
-        setTimeout(() => target.scrollIntoView({ behavior: "smooth", block: "start" }), 180);
-      }
     });
   });
 
@@ -271,10 +291,13 @@
     if(end < start) end += 24*60; // crossed midnight
     return Math.max(0, (end-start)/60);
   }
-  // Actual hours lang: time out − time in. Walang cap, walang OT split.
+  // Rendered hours = (time out − time in) − 1 hour lunch break. The lunch hour is ALWAYS deducted.
+  // Walang cap, walang OT split.
+  const LUNCH_BREAK_HRS = 1;
   function computeHours(dateStr, inT, outT){
     const raw = hoursBetween(dateStr, inT, outT);
-    const rendered = Math.round(raw * 100) / 100; // 2 decimals per entry
+    const net = raw > 0 ? Math.max(0, raw - LUNCH_BREAK_HRS) : 0;
+    const rendered = Math.round(net * 100) / 100; // 2 decimals per entry
     return { raw, rendered };
   }
   function fmtHrs(n){ return String(Number(n.toFixed(2))); } // 10 -> "10", 8.5 -> "8.5"
@@ -365,10 +388,11 @@
         el.classList.add("warn");
         el.textContent = "Time out is earlier than Time in — this will count as an overnight shift (" + fmtHrs(rendered) + " hrs). Check AM/PM.";
       } else {
-        el.textContent = "Rendered: " + fmtHrs(rendered) + " hrs";
+        el.textContent = "Rendered: " + fmtHrs(rendered) + " hrs (1 hr lunch break deducted)";
       }
     } else if(inT){
       el.textContent = "Still on duty — no hours counted yet.";
+      // (1 hr lunch break is deducted once Time out is set)
     } else {
       el.textContent = "";
     }
@@ -691,6 +715,7 @@
   });
 
   function renderAll(){
+    renderActiveChip();
     renderTraineeSelect();
     renderNavTraineeList();
     renderSettingsFields();
@@ -757,6 +782,7 @@
     store.activeId = t.id;
     saveState();
     renderAll();
+    showView("trainee"); // so the new trainee's supervisor / required hours can be filled in
   });
 
   document.getElementById("btnRemoveTrainee").addEventListener("click", () => {
@@ -773,6 +799,7 @@
     activeTrainee().name = e.target.value;
     saveState();
     renderTraineeSelect();
+    renderActiveChip();
   });
   document.getElementById("supervisor").addEventListener("input", (e) => {
     activeTrainee().supervisor = e.target.value;
@@ -840,7 +867,7 @@
     mOutPicker.set("");
     document.getElementById("mNote").value = "";
     fileInput.value = "";
-    document.getElementById("manualForm").open = false;
+    showView("log"); // show the saved entry in the attendance log
   });
 
   document.getElementById("logBody").addEventListener("click", (e) => {
@@ -1022,6 +1049,7 @@
   initSound();
   loadState();
   document.getElementById("mDate").value = todayStr();
+  showView("dashboard");
   renderAll();
 
   // ---------- Start screen ----------
