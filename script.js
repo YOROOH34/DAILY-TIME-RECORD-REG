@@ -291,12 +291,13 @@
     if(end < start) end += 24*60; // crossed midnight
     return Math.max(0, (end-start)/60);
   }
-  // Rendered hours = (time out − time in) − 1 hour lunch break. The lunch hour is ALWAYS deducted.
+  // Rendered hours = (time out − time in) − 1 hour lunch break.
+  // Undertime entries (time on site under REGULAR_CAP = 8 hrs) are EXCLUDED from the lunch deduction.
   // Walang cap, walang OT split.
   const LUNCH_BREAK_HRS = 1;
   function computeHours(dateStr, inT, outT){
     const raw = hoursBetween(dateStr, inT, outT);
-    const net = raw > 0 ? Math.max(0, raw - LUNCH_BREAK_HRS) : 0;
+    const net = raw >= REGULAR_CAP ? raw - LUNCH_BREAK_HRS : raw;
     const rendered = Math.round(net * 100) / 100; // 2 decimals per entry
     return { raw, rendered };
   }
@@ -383,12 +384,13 @@
     const inT = eInPicker.get(), outT = eOutPicker.get();
     el.classList.remove("warn");
     if(inT && outT){
-      const { rendered } = computeHours(null, inT, outT);
+      const { raw, rendered } = computeHours(null, inT, outT);
+      const lunchNote = raw >= REGULAR_CAP ? "1 hr lunch break deducted" : "undertime — no lunch deduction";
       if(outT < inT){
         el.classList.add("warn");
         el.textContent = "Time out is earlier than Time in — this will count as an overnight shift (" + fmtHrs(rendered) + " hrs). Check AM/PM.";
       } else {
-        el.textContent = "Rendered: " + fmtHrs(rendered) + " hrs (1 hr lunch break deducted)";
+        el.textContent = "Rendered: " + fmtHrs(rendered) + " hrs (" + lunchNote + ")";
       }
     } else if(inT){
       el.textContent = "Still on duty — no hours counted yet.";
@@ -539,8 +541,8 @@
 
   function statusPill(r){
     if(!r.timeOut) return '<span class="pill pill-open">Ongoing</span>';
-    const { rendered } = computeHours(r.date, r.timeIn, r.timeOut);
-    if(rendered >= REGULAR_CAP) return '<span class="pill pill-full">Full day</span>';
+    const { raw } = computeHours(r.date, r.timeIn, r.timeOut);
+    if(raw >= REGULAR_CAP) return '<span class="pill pill-full">Full day</span>';
     return '<span class="pill pill-under">Undertime</span>';
   }
 
@@ -938,10 +940,10 @@
     const rows = [["Trainee","Date","Time In","Time Out","Rendered Hours","Status","Note","Attachment"]];
     store.trainees.forEach(trainee => {
       [...trainee.records].sort((a,b)=>a.date.localeCompare(b.date)).forEach(r => {
-        const { rendered } = computeHours(r.date, r.timeIn, r.timeOut);
+        const { raw, rendered } = computeHours(r.date, r.timeIn, r.timeOut);
         let status = "Ongoing";
         if(r.timeOut){
-          status = rendered >= REGULAR_CAP ? "Full day" : "Undertime";
+          status = raw >= REGULAR_CAP ? "Full day" : "Undertime";
         }
         rows.push([
           trainee.name || "Unnamed trainee",
