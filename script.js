@@ -440,7 +440,7 @@
   function tickClock(){
     const d = new Date();
     document.getElementById("liveTime").textContent =
-      String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")+":"+String(d.getSeconds()).padStart(2,"0");
+      (((d.getHours()+11)%12)+1)+":"+pad2(d.getMinutes())+":"+pad2(d.getSeconds())+" "+(d.getHours()>=12 ? "PM" : "AM");
     document.getElementById("liveDate").textContent =
       d.toLocaleDateString(undefined, { weekday:'long', month:'long', day:'numeric', year:'numeric' });
   }
@@ -954,8 +954,8 @@
         rows.push([
           trainee.name || "Unnamed trainee",
           r.date,
-          r.timeIn || "",
-          r.timeOut || "",
+          r.timeIn ? fmtTime12(r.timeIn) : "",
+          r.timeOut ? fmtTime12(r.timeOut) : "",
           r.timeOut ? fmtDuration(rendered) : "",
           status,
           r.note || "",
