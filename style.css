@@ -1160,3 +1160,8 @@
 @media print{
   .view-bar{display:none !important;}
 }
+
+/* Hours-and-minutes readouts: huwag putulin ang "12 hrs 30 mins" sa gitna */
+.hours-readout{ flex-wrap:wrap; }
+.hours-readout .big, .hours-readout .small{ white-space:nowrap; }
+.hours-readout .big{ font-size:clamp(26px, 8vw, 32px); }
