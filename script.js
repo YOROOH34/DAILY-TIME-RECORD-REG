@@ -298,13 +298,18 @@
   function computeHours(dateStr, inT, outT){
     const raw = hoursBetween(dateStr, inT, outT);
     const net = raw >= REGULAR_CAP ? raw - LUNCH_BREAK_HRS : raw;
-    const rendered = Math.round(net * 100) / 100; // 2 decimals per entry
+    const rendered = Math.round(net * 60) / 60; // whole minutes per entry
     return { raw, rendered };
   }
-  function fmtHrs(n){ return String(Number(n.toFixed(2))); } // 10 -> "10", 8.5 -> "8.5"
+  // Lahat ng duration ay ipinapakita bilang hours and minutes: 8.5 -> "8 hrs 30 mins"
+  function fmtDuration(hours){
+    const total = Math.round((Number(hours) || 0) * 60);
+    const h = Math.floor(total / 60), m = total % 60;
+    return h + (h === 1 ? " hr " : " hrs ") + m + (m === 1 ? " min" : " mins");
+  }
   function totalHours(trainee){
     const sum = trainee.records.reduce((acc,r) => acc + computeHours(r.date, r.timeIn, r.timeOut).rendered, 0);
-    return Math.round(sum * 100) / 100;
+    return Math.round(sum * 60) / 60;
   }
   function escapeHtml(str){
     return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -388,9 +393,9 @@
       const lunchNote = raw >= REGULAR_CAP ? "1 hr lunch break deducted" : "undertime — no lunch deduction";
       if(outT < inT){
         el.classList.add("warn");
-        el.textContent = "Time out is earlier than Time in — this will count as an overnight shift (" + fmtHrs(rendered) + " hrs). Check AM/PM.";
+        el.textContent = "Time out is earlier than Time in — this will count as an overnight shift (" + fmtDuration(rendered) + "). Check AM/PM.";
       } else {
-        el.textContent = "Rendered: " + fmtHrs(rendered) + " hrs (" + lunchNote + ")";
+        el.textContent = "Rendered: " + fmtDuration(rendered) + " (" + lunchNote + ")";
       }
     } else if(inT){
       el.textContent = "Still on duty — no hours counted yet.";
@@ -474,7 +479,7 @@
       item.innerHTML = `
         <button type="button" class="nav-trainee-select" data-trainee="${t.id}">
           <span class="nav-trainee-name">${escapeHtml(t.name || "Unnamed trainee")}</span>
-          <span class="nav-trainee-hours">${fmtHrs(total)} / ${target} hrs</span>
+          <span class="nav-trainee-hours">${fmtDuration(total)} / ${fmtDuration(target)}</span>
         </button>
         <button type="button" class="icon-btn" data-print-trainee="${t.id}" title="Print ${escapeHtml(t.name || "this trainee")}'s DTR">🖨</button>
       `;
@@ -516,7 +521,7 @@
       if(doneToday){
         const { rendered } = computeHours(t, doneToday.timeIn, doneToday.timeOut);
         title.textContent = "Day complete";
-        sub.textContent = "Logged " + fmtHrs(rendered) + " hrs today";
+        sub.textContent = "Logged " + fmtDuration(rendered) + " today";
       } else {
         title.textContent = "Not clocked in";
         sub.textContent = "Tap Time In to start today's log.";
@@ -532,11 +537,11 @@
     const target = Number(trainee.targetHours) || 1;
     const total = totalHours(trainee);
     const pct = Math.min(100, (total/target)*100);
-    document.getElementById("hoursDone").textContent = fmtHrs(total);
-    document.getElementById("hoursTarget").textContent = target;
+    document.getElementById("hoursDone").textContent = fmtDuration(total);
+    document.getElementById("hoursTarget").textContent = fmtDuration(target);
     document.getElementById("barFill").style.width = pct.toFixed(1)+"%";
     document.getElementById("daysLogged").textContent = trainee.records.filter(r=>r.timeIn && r.timeOut).length;
-    document.getElementById("hoursRemaining").textContent = fmtHrs(Math.max(0, target-total));
+    document.getElementById("hoursRemaining").textContent = fmtDuration(Math.max(0, target-total));
   }
 
   function statusPill(r){
@@ -573,14 +578,14 @@
         const headerRow = document.createElement("tr");
         headerRow.className = "group-header-row";
         headerRow.setAttribute("data-trainee-id", trainee.id);
-        headerRow.innerHTML = `<td colspan="8"><div class="group-header">${escapeHtml(trainee.name || "Unnamed trainee")} <span class="group-meta">${sorted.length} ${sorted.length===1?"entry":"entries"} · ${fmtHrs(traineeTotal)} hrs total</span></div></td>`;
+        headerRow.innerHTML = `<td colspan="8"><div class="group-header">${escapeHtml(trainee.name || "Unnamed trainee")} <span class="group-meta">${sorted.length} ${sorted.length===1?"entry":"entries"} · ${fmtDuration(traineeTotal)} total</span></div></td>`;
         body.appendChild(headerRow);
 
         sorted.forEach(r => {
           const tr = document.createElement("tr");
           tr.setAttribute("data-trainee-id", trainee.id);
           const { rendered } = computeHours(r.date, r.timeIn, r.timeOut);
-          const hoursCell = r.timeOut ? fmtHrs(rendered) + " hrs" : "—";
+          const hoursCell = r.timeOut ? fmtDuration(rendered) : "—";
           const fileLabel = r.file ? escapeHtml(r.file.name) : "";
           tr.innerHTML = `
             <td class="trainee-cell">${escapeHtml(trainee.name || "Unnamed trainee")}</td>
@@ -653,7 +658,7 @@
         }
       });
       if(hasDone){
-        dayHrs = Math.round(dayHrs * 100) / 100;
+        dayHrs = Math.round(dayHrs * 60) / 60;
         totalRendered += dayHrs;
       }
       // Under Time (Hours / Minutes) cells are intentionally left blank — to be filled in by hand
@@ -662,8 +667,8 @@
         `<td>${cell.pmIn.join("<br>")}</td><td>${cell.pmOut.join("<br>")}</td>` +
         `<td></td><td></td></tr>`;
     }
-    totalRendered = Math.round(totalRendered * 100) / 100;
-    rows += `<tr class="d-total"><td colspan="5"><b>TOTAL</b><span class="d-rendered">${fmtHrs(totalRendered)} hrs rendered</span></td><td></td><td></td></tr>`;
+    totalRendered = Math.round(totalRendered * 60) / 60;
+    rows += `<tr class="d-total"><td colspan="5"><b>TOTAL</b><span class="d-rendered">${fmtDuration(totalRendered)} rendered</span></td><td></td><td></td></tr>`;
 
     const monthText = new Date(y, m-1, 1).toLocaleDateString("en-US", { month:"long", year:"numeric" });
     return `
@@ -811,6 +816,7 @@
     activeTrainee().targetHours = Number(e.target.value) || 1;
     saveState();
     renderProgress();
+    renderNavTraineeList();
   });
 
   // ---------- Punch actions ----------
@@ -937,7 +943,7 @@
   document.getElementById("btnExport").addEventListener("click", () => {
     const totalRecords = store.trainees.reduce((n,t) => n + t.records.length, 0);
     if(totalRecords === 0){ alert("Wala pang entries na pwedeng i-export."); return; }
-    const rows = [["Trainee","Date","Time In","Time Out","Rendered Hours","Status","Note","Attachment"]];
+    const rows = [["Trainee","Date","Time In","Time Out","Rendered Time","Status","Note","Attachment"]];
     store.trainees.forEach(trainee => {
       [...trainee.records].sort((a,b)=>a.date.localeCompare(b.date)).forEach(r => {
         const { raw, rendered } = computeHours(r.date, r.timeIn, r.timeOut);
@@ -950,7 +956,7 @@
           r.date,
           r.timeIn || "",
           r.timeOut || "",
-          r.timeOut ? fmtHrs(rendered) : "",
+          r.timeOut ? fmtDuration(rendered) : "",
           status,
           r.note || "",
           r.file ? r.file.name : ""
